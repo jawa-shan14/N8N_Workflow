@@ -1,0 +1,1119 @@
+{
+  "name": "Daily Email Summary SMS - 6PM Report",
+  "nodes": [
+    {
+      "parameters": {
+        "prompt": "=Subject: {{ $json.subject }}\nFrom: {{ $json.headers.from }}\nMessage:\n{{ $json.textAsHtml }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are an intelligent email analyzer. Analyze the email and return ONLY a valid JSON object with these exact fields:\n{\n  \"needsReply\": true or false,\n  \"isSpam\": true or false,\n  \"isDuplicate\": false,\n  \"senderName\": \"extracted full name or Unknown\",\n  \"senderPhone\": \"extracted phone number or null\",\n  \"requestedDate\": \"extracted date they want to visit/meet or null\",\n  \"requestedTime\": \"extracted time/slot they want or null\",\n  \"enquiryType\": \"appointment or product or general or cancellation or complaint\",\n  \"priority\": \"urgent or normal or low\",\n  \"priorityReason\": \"one line reason for priority\",\n  \"sentiment\": \"positive or neutral or negative or angry\",\n  \"summary\": \"one line summary of what the email is asking\"\n}\n\nRules:\n- isSpam = true for marketing, newsletters, promotions, automated system emails\n- needsReply = false if isSpam is true\n- isDuplicate = true if the sender email appears to have sent the same enquiry before (check subject and content similarity)\n- priority = urgent if: angry customer, payment issue, cancellation, complaint, or they mention urgent/ASAP\n- priority = low if: general enquiry with no time pressure\n- Extract phone numbers in any format (Indian or international)\n- If no name found in body, extract from email address\n- Return ONLY the JSON object, no explanation, no markdown"
+            }
+          ]
+        }
+      },
+      "id": "db279203-a915-4979-a4b8-c08efbd18a9c",
+      "name": "Analyze Email (AI)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "position": [
+        576,
+        656
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "spam-check-001",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.isSpam }}",
+              "rightValue": "true"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "733f1d9d-560b-4434-9ecb-03512ca3bc3c",
+      "name": "Is Spam?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        912,
+        656
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Gmail Trigger1').item.json.id }}",
+        "labelIds": [
+          "SPAM"
+        ]
+      },
+      "id": "08e9b7f9-a9d0-4b02-8026-d5a7c936d38f",
+      "name": "Archive Spam Email",
+      "type": "n8n-nodes-base.gmail",
+      "position": [
+        1104,
+        928
+      ],
+      "typeVersion": 2.1,
+      "webhookId": "58230571-33d9-4761-8a11-45c4f0ee1b43",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "KsRaH5tg3NPf0NWw",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "duplicate-check-001",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.isDuplicate }}",
+              "rightValue": "false"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fa44dbdd-4999-4b71-9625-c09cfbfc2069",
+      "name": "Is Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1184,
+        656
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Gmail Trigger1').item.json.id }}",
+        "labelIds": [
+          "YELLOW_STAR"
+        ]
+      },
+      "id": "67a955af-393b-458e-ae16-87372009d44b",
+      "name": "Label YELLOW - Duplicate",
+      "type": "n8n-nodes-base.gmail",
+      "position": [
+        1376,
+        848
+      ],
+      "typeVersion": 2.1,
+      "webhookId": "2bd969f1-d8cc-4824-b04a-d41f53c4dff3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "KsRaH5tg3NPf0NWw",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "priority-check-001",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $('Analyze Email (AI)').item.json.priority }}",
+              "rightValue": "urgent"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "98d73422-d1a6-43a1-94ba-b9511a64fd58",
+      "name": "Is Urgent?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1664,
+        656
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Gmail Trigger1').item.json.id }}",
+        "labelIds": [
+          "Label_7129652620302561763"
+        ]
+      },
+      "id": "cf0b62b9-b963-46bc-898f-cdb1710c626b",
+      "name": "Label RED - Urgent",
+      "type": "n8n-nodes-base.gmail",
+      "position": [
+        1856,
+        512
+      ],
+      "typeVersion": 2.1,
+      "webhookId": "4a66dfdf-a1e2-4561-afe7-af4005ae8789",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "KsRaH5tg3NPf0NWw",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Gmail Trigger1').item.json.id }}",
+        "labelIds": [
+          "Label_2597468649078925117"
+        ]
+      },
+      "id": "71047c2f-bf8c-4467-943c-194348caca74",
+      "name": "Label GREEN - Normal",
+      "type": "n8n-nodes-base.gmail",
+      "position": [
+        1872,
+        880
+      ],
+      "typeVersion": 2.1,
+      "webhookId": "fe68bfa0-98a0-45d2-affa-c9727f9944e1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "KsRaH5tg3NPf0NWw",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1jiWUvCXt02u0U2Rlx4lxgTG97_xWAkRaa2JfDI71fYs",
+          "mode": "list",
+          "cachedResultName": "Auto-Reply-Emails",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1jiWUvCXt02u0U2Rlx4lxgTG97_xWAkRaa2JfDI71fYs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1jiWUvCXt02u0U2Rlx4lxgTG97_xWAkRaa2JfDI71fYs/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date Received ": "={{ new Date($('Gmail Trigger1').item.json.date).toLocaleDateString('en-IN') }}",
+            "Time Received": "={{ new Date($('Gmail Trigger1').item.json.date).toLocaleTimeString('en-IN') }}",
+            "Action Taken": "=Pending",
+            "Sender Name": "={{ $('Analyze Email (AI)').item.json.senderName }}",
+            "Sender Email ": "={{ $('Gmail Trigger1').item.json.headers.from }}",
+            "Sender Phone ": "={{ $('Analyze Email (AI)').item.json.senderPhone }}",
+            "Requested Date": "={{ $('Analyze Email (AI)').item.json.requestedDate }}",
+            "Requested Slot ": "={{ $('Analyze Email (AI)').item.json.requestedTime }}",
+            "Enquiry Type ": "={{ $('Analyze Email (AI)').item.json.enquiryType }}",
+            " Priority": "={{ $('Analyze Email (AI)').item.json.priority }}",
+            "Sentiment": "={{ $('Analyze Email (AI)').item.json.sentiment }}",
+            "Is Duplicate ": "={{ $('Analyze Email (AI)').item.json.isDuplicate }}",
+            "Summary ": "={{ $('Analyze Email (AI)').item.json.summary }}",
+            "Email Subject": "={{ $('Gmail Trigger1').item.json.subject }}",
+            "Draft Status ": "=Drafted"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "Date Received ",
+              "displayName": "Date Received ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Time Received",
+              "displayName": "Time Received",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sender Name",
+              "displayName": "Sender Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sender Email ",
+              "displayName": "Sender Email ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sender Phone ",
+              "displayName": "Sender Phone ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Requested Date",
+              "displayName": "Requested Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Requested Slot ",
+              "displayName": "Requested Slot ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Enquiry Type ",
+              "displayName": "Enquiry Type ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": " Priority",
+              "displayName": " Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sentiment",
+              "displayName": "Sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Is Duplicate ",
+              "displayName": "Is Duplicate ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary ",
+              "displayName": "Summary ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email Subject",
+              "displayName": "Email Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Draft Status ",
+              "displayName": "Draft Status ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Action Taken",
+              "displayName": "Action Taken",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "226f6da7-d90a-49a5-88c6-e1bc50ba116b",
+      "name": "Save to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        2144,
+        656
+      ],
+      "typeVersion": 4.4,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Vl2ezNI3tN9Tq0iW",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## FEATURE 1\nPriority Tagging\n🔴 Urgent → Red label\n🟢 Normal → Green label",
+        "width": 220
+      },
+      "id": "0d4edc1a-dce2-4478-b5a6-bb066447c554",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1472,
+        432
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## STEP 5\nSave to Google Sheets\nName, Phone, Date,\nSlot, Type, Priority,\nSentiment, Duplicate flag",
+        "width": 230
+      },
+      "id": "4ab8f682-c2b1-4d57-a194-5a8d94ade607",
+      "name": "Sticky Note5",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2064,
+        416
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## STEP 6\nSmart Draft Reply\nContext-aware using\nextracted name, slot, type",
+        "width": 220
+      },
+      "id": "5e564131-5f6d-4ca2-be57-a74d1f5e1163",
+      "name": "Sticky Note6",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2384,
+        512
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "-from:me"
+        },
+        "options": {}
+      },
+      "id": "7ce82a28-e38f-4fbd-b014-54cd25107218",
+      "name": "Gmail Trigger1",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "position": [
+        336,
+        656
+      ],
+      "typeVersion": 1,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "KsRaH5tg3NPf0NWw",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        592,
+        864
+      ],
+      "id": "9091c74b-b5c1-41ff-94a4-c52e91909c54",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "n1wK5n9lpWeYiIDG",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"needsReply\": { \"type\": \"boolean\" },\n    \"isSpam\": { \"type\": \"boolean\" },\n    \"isDuplicate\": { \"type\": \"boolean\" },\n    \"senderName\": { \"type\": \"string\" },\n    \"senderPhone\": { \"type\": [\"string\", \"null\"] },\n    \"requestedDate\": { \"type\": [\"string\", \"null\"] },\n    \"requestedTime\": { \"type\": [\"string\", \"null\"] },\n    \"enquiryType\": { \"type\": \"string\" },\n    \"priority\": { \"type\": \"string\" },\n    \"priorityReason\": { \"type\": \"string\" },\n    \"sentiment\": { \"type\": \"string\" },\n    \"summary\": { \"type\": \"string\" }\n  },\n  \"required\": [\"needsReply\", \"isSpam\", \"isDuplicate\", \"senderName\", \"enquiryType\", \"priority\", \"sentiment\", \"summary\"]\n}"
+      },
+      "id": "1475b8b9-645e-424e-a8b7-1f89a247eb08",
+      "name": "JSON Parser1",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "position": [
+        752,
+        864
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "reply-check-001",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.needsReply }}",
+              "rightValue": "true"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "926d6768-89d6-491d-88ac-aa49d44b4cfc",
+      "name": "If Needs Reply1",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1408,
+        672
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Subject: {{ $('Gmail Trigger1').item.json.subject }}\nFrom: {{ $('Analyze Email (AI)').item.json.senderName }}\nEnquiry Type: {{ $('Analyze Email (AI)').item.json.enquiryType }}\nRequested Date: {{ $('Analyze Email (AI)').item.json.requestedDate }}\nRequested Time: {{ $('Analyze Email (AI)').item.json.requestedTime }}\nPriority: {{ $('Analyze Email (AI)').item.json.priority }}\nMessage: {{ $('Gmail Trigger1').item.json.textAsHtml }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a professional assistant drafting email replies.\n\nInstructions:\n- Address the sender by their name.\n- Be concise, professional, business casual tone.\n- Start with 'Hello [Name],' and end with 'Best regards,'\n- If they asked for an appointment or slot: acknowledge their preferred date/time and add placeholder [CONFIRM_SLOT_HERE].\n- If complaint or urgent: acknowledge with empathy first, then address the issue.\n- If product enquiry: answer professionally, add [PRODUCT_DETAILS_HERE] if needed.\n- For yes/no questions: draft 2 responses separated by ' ---OR--- '\n- Use [YOUR_ANSWER_HERE] for anything unknown.\n- Plain text only, no special formatting.\n- Reply in the same language as the inbound email."
+            }
+          ]
+        }
+      },
+      "id": "20956e88-9573-4aeb-8065-e621bcba0bfe",
+      "name": "Generate email reply1",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "position": [
+        2368,
+        752
+      ],
+      "typeVersion": 1.4
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2208,
+        976
+      ],
+      "id": "2ee026b8-4e86-417e-b884-ec484502105a",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "n1wK5n9lpWeYiIDG",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=Re: {{ $('Gmail Trigger1').item.json.headers.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.text.replace(/\\n/g, '<br />\\n') }}",
+        "options": {
+          "threadId": "={{ $('Gmail Trigger1').item.json.threadId }}",
+          "sendTo": "={{ $('Gmail Trigger1').item.json.headers.from }}"
+        }
+      },
+      "id": "1494b07b-df61-4ef7-bff9-016044cff797",
+      "name": "Gmail - Create Draft1",
+      "type": "n8n-nodes-base.gmail",
+      "position": [
+        2848,
+        960
+      ],
+      "typeVersion": 2.1,
+      "webhookId": "93a4859c-f99c-4d2f-8d66-e73faffade4a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "KsRaH5tg3NPf0NWw",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## STEP 1\nReceive Email\nevery minute poll",
+        "width": 200
+      },
+      "id": "f95a3914-0c2a-4087-9bf0-2faba3eec631",
+      "name": "Sticky Note7",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        208,
+        448
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## STEP 2\nAI Analyzes Email\nExtracts: name, phone,\ndate, slot, type, priority,\nsentiment, spam, duplicate"
+      },
+      "id": "f0f4e6a6-3d4b-442d-bce9-f4c73f469a0c",
+      "name": "Sticky Note8",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        448,
+        448
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## FEATURE 5\nSpam Filter\n✅ Spam → Auto archived\n✅ Real email → continues",
+        "width": 220
+      },
+      "id": "c85df74a-1650-4f26-af9a-d4fd0da6eaae",
+      "name": "Sticky Note9",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        768,
+        432
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## FEATURE 4\nDuplicate Detection\n✅ Duplicate → Yellow label\n✅ New → continues",
+        "width": 220
+      },
+      "id": "50cd31d6-88a7-4767-861c-a9cda85b2e7e",
+      "name": "Sticky Note10",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1088,
+        432
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 18
+            }
+          ]
+        }
+      },
+      "id": "2c0314df-bea2-4ede-9a35-b59bbb1fce44",
+      "name": "Every Day at 6PM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [
+        1120,
+        1328
+      ],
+      "typeVersion": 1.2
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "value": "YOUR_GOOGLE_SHEET_ID_HERE",
+          "__rl": true,
+          "mode": "id"
+        },
+        "sheetName": {
+          "value": "Email Log",
+          "__rl": true,
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Date Received",
+              "lookupValue": "={{ new Date().toLocaleDateString('en-IN') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b61ec3b1-be29-472c-8841-6dc4e113d01e",
+      "name": "Read Today's Emails from Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        1360,
+        1328
+      ],
+      "typeVersion": 4.4
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "id": "a7ef4ab3-a117-49fe-83a6-b5d0ae52edcf",
+      "name": "Combine All Rows",
+      "type": "n8n-nodes-base.aggregate",
+      "position": [
+        1568,
+        1344
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Here is today's email log data in JSON:\n{{ JSON.stringify($json.data) }}\n\nToday's date: {{ new Date().toLocaleDateString('en-IN') }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a business summary assistant. Analyze the email log data provided and return a SHORT plain text SMS summary.\n\nFormat it EXACTLY like this:\n📊 Daily Summary - [DATE]\n\n📧 Total emails: [count]\n📅 Appointments: [count]\n😡 Complaints: [count]\n🛒 Product enquiries: [count]\n💬 General: [count]\n🔴 Urgent: [count]\n⏳ Pending action: [count where Action Taken = Pending]\n\nTop concern today: [one line about most important thing]\n\nCheck your sheet for full details.\n\nRules:\n- Count each enquiry type from the data\n- Pending = rows where Action Taken column says Pending\n- Keep it under 160 words\n- Plain text only, no markdown, no extra explanation"
+            }
+          ]
+        }
+      },
+      "id": "67ce10e4-a87f-4a65-95ee-983940b461d5",
+      "name": "AI Summarize Today",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "position": [
+        1792,
+        1344
+      ],
+      "typeVersion": 1.4
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        1568
+      ],
+      "id": "1e4a92f5-1623-47cf-a000-f009f43b8d6b",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "n1wK5n9lpWeYiIDG",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.text }}",
+        "options": {}
+      },
+      "id": "283a6b7b-2d3c-43be-8779-186db528f9ca",
+      "name": "Send Daily Summary SMS",
+      "type": "n8n-nodes-base.twilio",
+      "position": [
+        2144,
+        1344
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## STEP 2\nReads only TODAY's\nrows from Google Sheet",
+        "height": 150,
+        "width": 200
+      },
+      "id": "a9cee491-cc23-47fe-9878-5b70b656e982",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1264,
+        1232
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## STEP 3\nCombines all rows\ninto one for AI",
+        "height": 150,
+        "width": 200
+      },
+      "id": "1c804978-77c8-4e3a-9b24-c579ed3295e7",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1504,
+        1232
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## STEP 4\nGemini AI counts\nand summarizes the day",
+        "height": 150,
+        "width": 200
+      },
+      "id": "49c5c818-c506-408b-ba85-2bfd050a8219",
+      "name": "Sticky Note3",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1744,
+        1232
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## STEP 1\nFires every day\nat 6:00 PM automatically",
+        "height": 150,
+        "width": 200
+      },
+      "id": "239b38ab-8a49-4588-808c-865b1d882bc3",
+      "name": "Sticky Note11",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1024,
+        1232
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## STEP 5\nSends SMS to\nowner's phone via Twilio",
+        "height": 150,
+        "width": 200
+      },
+      "id": "4fcff4de-bdbe-4e00-b79a-e37ee42c551c",
+      "name": "Sticky Note12",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1984,
+        1232
+      ],
+      "typeVersion": 1
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Analyze Email (AI)": {
+      "main": [
+        [
+          {
+            "node": "Is Spam?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Spam?": {
+      "main": [
+        [
+          {
+            "node": "Archive Spam Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "If Needs Reply1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label YELLOW - Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Urgent?": {
+      "main": [
+        [
+          {
+            "node": "Label RED - Urgent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label GREEN - Normal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label RED - Urgent": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label GREEN - Normal": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Generate email reply1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Analyze Email (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyze Email (AI)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JSON Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Analyze Email (AI)",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Needs Reply1": {
+      "main": [
+        [
+          {
+            "node": "Is Urgent?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate email reply1": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Create Draft1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate email reply1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Day at 6PM": {
+      "main": [
+        [
+          {
+            "node": "Read Today's Emails from Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Today's Emails from Sheet": {
+      "main": [
+        [
+          {
+            "node": "Combine All Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine All Rows": {
+      "main": [
+        [
+          {
+            "node": "AI Summarize Today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Summarize Today",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Summarize Today": {
+      "main": [
+        [
+          {
+            "node": "Send Daily Summary SMS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "bb77ce5a-44b9-4bb4-bee9-68fc3d813138",
+  "meta": {
+    "instanceId": "ec645ba190cc4a5df613fd7e172887f3ab38cad77ccb6c440107c1b339134d03"
+  },
+  "id": "MD7lgAESgugGMhy6",
+  "tags": []
+}
